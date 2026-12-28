@@ -140,23 +140,23 @@
     art.style.height = `${current.h * scale}px`;
     tone();
   }
-  // Makes each word of the menu black or white, whichever reads better on the artwork beneath it.
+  // Makes each word of the menu, and each arrow, black or white, whichever reads better on the artwork beneath it.
   const canvas = document.createElement('canvas'), ink = canvas.getContext('2d', { willReadFrequently: true });
   const linear = Array.from({ length: 256 }, (_, i) => (i <= 10 ? i / 3294.6 : ((i / 255 + 0.055) / 1.055) ** 2.4));
   function tone() {
     if (!current || !art.naturalWidth) return; // runs again once the picture has loaded
     const zoom = 0.5, w = parseFloat(art.style.width), h = parseFloat(art.style.height);
     canvas.width = Math.ceil(viewer.clientWidth * zoom);
-    canvas.height = Math.ceil(bar.offsetHeight * zoom);
+    canvas.height = Math.ceil(viewer.clientHeight * zoom);
     ink.fillStyle = '#fff';
     ink.fillRect(0, 0, canvas.width, canvas.height);
     ink.drawImage(art, (viewer.clientWidth - w) / 2 * zoom, (viewer.clientHeight - h) / 2 * zoom, w * zoom, h * zoom);
-    for (const word of bar.children) {
-      const box = word.getBoundingClientRect();
+    for (const word of [...bar.children, $('left'), $('right')]) {
+      const box = (word.querySelector('svg') ?? word).getBoundingClientRect();
       if (!box.width) continue;
       let light = false, unclear = 1;
       try {
-        // Only the middle of the box holds lettering.
+        // Only the middle of the box holds lettering or the arrow.
         const { data } = ink.getImageData(box.left * zoom, (box.top + box.height * 0.25) * zoom, Math.ceil(box.width * zoom), Math.ceil(box.height * 0.5 * zoom));
         let onWhite = 0, onBlack = 0; // how many points each colour of lettering would be hard to read on
         for (let i = 0; i < data.length; i += 4) {
