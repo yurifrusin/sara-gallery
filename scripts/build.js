@@ -100,6 +100,7 @@ const data = JSON.stringify({ site, works }).replaceAll('<', '\\u003c');
 const html = (await fs.readFile(at('src/index.html'), 'utf8'))
   .replaceAll('{{title}}', () => esc(site.title))
   .replaceAll('{{description}}', () => esc(site.description))
+  .replace('{{instagram}}', () => (site.instagram ? `<a href="https://www.instagram.com/${encodeURIComponent(site.instagram)}/">Instagram</a>` : ''))
   .replace('{{data}}', () => data);
 await fs.writeFile(at('dist/index.html'), html);
 for (const f of ['style.css', 'gallery.js']) await fs.copyFile(at('src', f), at('dist', f));
