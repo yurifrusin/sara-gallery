@@ -172,6 +172,8 @@
     current = null;
     pushed = false;
     hidePopup();
+    endDrag();
+    for (const old of viewer.querySelectorAll('.leaving')) old.remove();
     reveal(false, false);
     viewer.hidden = true;
     $('page').inert = false;
@@ -197,7 +199,7 @@
     caption.classList.toggle('show', corner);
   }
   viewer.addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return;
+    if (e.pointerType !== 'mouse' || dragging) return;
     viewer.classList.remove('idle');
     clearTimeout(idle);
     const top = e.clientY < 90 || bar.contains(e.target);
@@ -207,34 +209,87 @@
   });
   viewer.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') reveal(false, false); });
 
-  // Touch: tap shows or hides the controls, swipe changes the work.
-  let start = null;
-  viewer.addEventListener('pointerdown', e => { start = e.isPrimary && e.pointerType !== 'mouse' && !bar.contains(e.target) ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; });
-  viewer.addEventListener('pointercancel', () => { start = null; });
-  viewer.addEventListener('pointerup', e => {
-    if (!start) return;
-    const dx = e.clientX - start.x, dy = e.clientY - start.y, held = e.timeStamp - start.t;
+  // Swipe with a finger, drag with the mouse, or swipe sideways on a trackpad to change the work.
+  // A tap on a touch screen shows or hides the controls.
+  let start = null, dragging = false;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  function slide(n, from = 0) {
+    const old = art.cloneNode(), width = viewer.clientWidth;
+    art.style.transform = '';
+    step(n);
+    if (calm.matches) return;
+    old.removeAttribute('id');
+    old.className = 'leaving';
+    old.alt = '';
+    viewer.prepend(old);
+    const timing = { duration: 260, easing: 'ease-out' };
+    old.animate({ transform: [`translateX(${from}px)`, `translateX(${-n * width}px)`] }, timing).onfinish = () => old.remove();
+    art.animate({ transform: [`translateX(${from + n * width}px)`, 'none'] }, timing);
+  }
+  function endDrag() {
     start = null;
-    if ((window.visualViewport?.scale ?? 1) > 1.05) return;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
-    else if (Math.hypot(dx, dy) < 10 && held < 400 && !closedPopup && !caption.contains(e.target)) {
+    dragging = false;
+    viewer.classList.remove('dragging');
+    art.style.transform = '';
+  }
+  viewer.addEventListener('pointerdown', e => {
+    endDrag(); // a second finger means pinching, not swiping
+    const mouse = e.pointerType === 'mouse';
+    if (!e.isPrimary || e.button !== 0 || bar.contains(e.target) || (mouse && caption.contains(e.target))) return;
+    if ((window.visualViewport?.scale ?? 1) > 1.05) return; // zoomed in: moving looks around the work
+    start = { x: e.clientX, y: e.clientY, t: e.timeStamp, mouse };
+  });
+  viewer.addEventListener('pointermove', e => {
+    if (!start || !e.isPrimary) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!dragging && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+      dragging = true;
+      viewer.classList.add('dragging');
+      viewer.setPointerCapture(e.pointerId);
+      reveal(false, false);
+    }
+    if (dragging) art.style.transform = `translateX(${dx}px)`;
+  });
+  viewer.addEventListener('pointercancel', endDrag);
+  viewer.addEventListener('pointerup', e => {
+    if (!start || !e.isPrimary) return;
+    const { x, y, t, mouse } = start, swiped = dragging;
+    const dx = e.clientX - x, held = e.timeStamp - t;
+    endDrag();
+    if (swiped) {
+      // Either a deliberate drag or a short quick flick.
+      if (Math.abs(dx) > 60 || (Math.abs(dx) > 25 && held < 250)) slide(dx < 0 ? 1 : -1, dx);
+      else if (!calm.matches) art.animate({ transform: [`translateX(${dx}px)`, 'none'] }, { duration: 160, easing: 'ease-out' });
+    } else if (!mouse && Math.hypot(dx, e.clientY - y) < 10 && held < 400 && !closedPopup && !caption.contains(e.target)) {
       const on = !bar.classList.contains('show');
       reveal(on, on);
     }
   });
+  // One trackpad swipe sends many small wheel events, so wait for them to stop before the next one counts.
+  let travelled = 0, spent = false, quiet;
+  viewer.addEventListener('wheel', e => {
+    if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault(); // otherwise the browser may go back a page
+    clearTimeout(quiet);
+    quiet = setTimeout(() => { travelled = 0; spent = false; }, 150);
+    travelled += e.deltaX;
+    if (spent || Math.abs(travelled) < 50) return;
+    spent = true;
+    slide(travelled > 0 ? 1 : -1);
+  }, { passive: false });
 
   const info = () => togglePopup(current, innerWidth, innerHeight);
   const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
   $('full').hidden = !document.fullscreenEnabled;
   $('close').addEventListener('click', close);
-  $('prev').addEventListener('click', () => step(-1));
-  $('next').addEventListener('click', () => step(1));
+  $('prev').addEventListener('click', () => slide(-1));
+  $('next').addEventListener('click', () => slide(1));
   $('info').addEventListener('click', info);
   $('full').addEventListener('click', fullscreen);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !$('popup').hidden) return hidePopup();
     if (!current || e.ctrlKey || e.metaKey || e.altKey) return;
-    const action = { Escape: close, ArrowRight: () => step(1), ArrowLeft: () => step(-1), i: info, f: () => document.fullscreenEnabled && fullscreen() }[e.key];
+    const action = { Escape: close, ArrowRight: () => slide(1), ArrowLeft: () => slide(-1), i: info, f: () => document.fullscreenEnabled && fullscreen() }[e.key];
     if (action) { e.preventDefault(); action(); }
   });
 
