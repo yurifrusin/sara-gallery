@@ -20,6 +20,7 @@ A minimalist gallery that browses like an Explorer window. Every change on `main
 | series | `Coast` |
 | tags | `blue; sea; large` |
 | notes | Any text |
+| instagram | `yes` to post the work to Instagram |
 
 Two shortcuts: Title, Tags and Comments typed in Windows under **right click > Properties > Details** are picked up
 from JPGs when they are first uploaded, and images inside a subfolder get the folder's name as their series.
@@ -29,6 +30,15 @@ To remove a work, delete its image and its line.
 
 **This repository's visibility matters:** if it is public, anyone can download the files in `artworks` exactly as uploaded.
 The site itself shows copies of at most 2560 pixels with camera and location details removed.
+
+## Instagram
+
+Fill in a work's details first, then put `yes` in its `instagram` column. It is posted once, with its details as the caption
+and its tags as hashtags. At most three works go out per run; the rest follow daily. `instagram-posted.json` records what was posted;
+to post a work again, delete its entry there. Changing the spreadsheet later does not change the post.
+
+This stays off until the account's access key is saved as a repository secret called `INSTAGRAM_TOKEN`
+(Settings > Secrets and variables > Actions). Never put the key in a file here.
 
 ## Settings
 

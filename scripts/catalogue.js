@@ -1,7 +1,7 @@
 // Reading and writing artworks.csv, the spreadsheet that describes each work.
 import { parse } from 'csv-parse/sync';
 
-export const COLUMNS = ['file', 'title', 'year', 'medium', 'dimensions', 'series', 'tags', 'notes'];
+export const COLUMNS = ['file', 'title', 'year', 'medium', 'dimensions', 'series', 'tags', 'notes', 'instagram'];
 
 // Excel may save as UTF-8 or as Windows-1252, with commas, semicolons or tabs.
 export function readCsv(buffer) {
@@ -11,8 +11,8 @@ export function readCsv(buffer) {
   } catch {
     text = new TextDecoder('windows-1252').decode(buffer);
   }
-  text = text.replace(/^\uFEFF/, '');
-  const header = text.split(/\r?\n/, 1)[0];
+  text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'); // different editors may leave mixed line endings
+  const header = text.split('\n', 1)[0];
   const delimiter = [',', ';', '\t'].sort((a, b) => header.split(b).length - header.split(a).length)[0];
   const rows = parse(text, {
     delimiter,

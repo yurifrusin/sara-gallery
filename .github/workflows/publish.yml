@@ -3,8 +3,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '23 17 * * *' # posts any works still waiting for Instagram
 permissions:
-  contents: write # adds rows for new images to artworks.csv
+  contents: write # updates artworks.csv and instagram-posted.json
   pages: write
   id-token: write
 concurrency:
@@ -47,3 +49,8 @@ jobs:
           path: dist
       - id: deploy
         uses: actions/deploy-pages@v5
+      - name: Post marked works to Instagram
+        run: node scripts/instagram.js
+        env:
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          SITE_URL: ${{ steps.deploy.outputs.page_url }}

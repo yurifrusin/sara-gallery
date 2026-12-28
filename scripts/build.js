@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import exifr from 'exifr';
 import { readCsv, writeCsv, newRow, fileKey, slugify, splitTags, titleFromFile } from './catalogue.js';
+import { isMarked, readLedger, QUEUE } from './instagram.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const at = (...p) => path.join(root, ...p);
@@ -12,6 +13,13 @@ const IMAGE = /\.(jpe?g|png|webp|tiff?|gif|avif)$/i;
 const SIZES = { small: 320, medium: 960, full: 2560 };
 // "::warning::" lines show up as warnings on the GitHub Actions page.
 const warn = m => console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'Warning: '}${m}`);
+
+// Instagram accepts JPEGs between 4:5 and 1.91:1. Other shapes get white margins, never a crop.
+async function instagramPicture(input, ratio, out) {
+  const width = 1440, height = Math.round(width / Math.min(1.9, Math.max(0.8, ratio)));
+  await sharp(input).rotate().resize(width, height, { fit: 'contain', background: '#fff' })
+    .flatten({ background: '#fff' }).jpeg({ quality: 92 }).toFile(out);
+}
 
 const files = (await fs.readdir(at('artworks'), { recursive: true, withFileTypes: true }))
   .filter(e => e.isFile() && !e.name.startsWith('.'))
@@ -36,6 +44,8 @@ if (added) await fs.writeFile(at('artworks.csv'), writeCsv(rows));
 // 2. Make web-sized copies. Camera details and GPS location are left out of them.
 await fs.mkdir(at('dist/img'), { recursive: true });
 const onDisk = new Map(files.map(f => [fileKey(f), f]));
+await fs.rm(at('dist/instagram'), { recursive: true, force: true });
+const ledger = await readLedger(), queue = [];
 const works = [], slugs = new Set(), keep = new Set(), done = new Set();
 for (const [order, r] of rows.entries()) {
   const file = onDisk.get(fileKey(r.file));
@@ -62,16 +72,26 @@ for (const [order, r] of rows.entries()) {
       keep.add(path.basename(out));
     }
     slugs.add(slug);
-    works.push({
+    const work = {
       slug, order, img, w: full.width, h: full.height,
       title: r.title || titleFromFile(file), year: r.year || '', medium: r.medium || '',
       dimensions: r.dimensions || '', series: r.series || '', tags: splitTags(r.tags), notes: r.notes || '',
-    });
+    };
+    works.push(work);
+    if (isMarked(r.instagram) && !ledger[file]) {
+      const image = `instagram/${slug}-${hash}.jpg`;
+      await fs.mkdir(at('dist/instagram'), { recursive: true });
+      await instagramPicture(input, full.width / full.height, at('dist', image));
+      queue.push({ file, image, title: work.title, year: work.year, medium: work.medium, dimensions: work.dimensions, notes: work.notes, tags: work.tags });
+    }
   } catch (e) {
     warn(`${file} could not be read as an image and was skipped (${e.message})`);
   }
 }
 for (const f of await fs.readdir(at('dist/img'))) if (!keep.has(f)) await fs.rm(at('dist/img', f));
+
+await fs.mkdir(path.dirname(QUEUE), { recursive: true });
+await fs.writeFile(QUEUE, JSON.stringify(queue));
 
 // 3. Write the page.
 const site = JSON.parse(await fs.readFile(at('site.json'), 'utf8'));

@@ -20,3 +20,6 @@ test('slugs are plain ASCII', () => {
   assert.equal(slugify('Été 1.jpg'), 'ete-1');
   assert.equal(slugify('海.jpg'), 'work');
 });
+test('mixed line endings do not merge rows', () => {
+  assert.equal(readCsv(Buffer.from('file,title\r\na.jpg,A\nb.jpg,B\r\n')).length, 2);
+});
