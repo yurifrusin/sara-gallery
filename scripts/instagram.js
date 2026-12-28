@@ -24,7 +24,7 @@ export function captionFor(w) {
   return [head, notes, tags].filter(Boolean).join('\n\n');
 }
 
-export async function postAll({ queue, ledger, save, token, site, api = 'https://graph.instagram.com/v27.0', wait = 15_000, limit = PER_RUN, log = console.log }) {
+export async function postAll({ queue, ledger, save, token, site, username, api = 'https://graph.facebook.com/v27.0', wait = 15_000, limit = PER_RUN, log = console.log }) {
   const call = async (method, route, params = {}) => {
     const url = new URL(`${api}/${route}`);
     const body = new URLSearchParams(params);
@@ -42,14 +42,16 @@ export async function postAll({ queue, ledger, save, token, site, api = 'https:/
   const due = queue.filter(w => !ledger[w.file]);
   let failed = 0;
   if (!due.length) return { posted: 0, failed };
-  const who = await call('GET', 'me', { fields: 'user_id,username' });
-  const me = who.data?.[0] ?? who; // Meta documents the wrapped form
+  // The token (Meta's "Unified login") can cover several accounts, so insist on the one in site.json.
+  const { data: accounts = [] } = await call('GET', 'me/assigned_instagram_accounts', { fields: 'id,username' });
+  const me = accounts.find(a => a.username?.toLowerCase() === username.toLowerCase());
+  if (!me) throw new Error(`The saved token does not give access to @${username} (it covers: ${accounts.map(a => a.username).join(', ') || 'no accounts'})`);
   let posted = 0;
   for (const w of due.slice(0, limit)) {
     try {
       const image_url = new URL(w.image, site).href;
       await until('The picture on the website', async () => (await fetch(image_url, { method: 'HEAD' })).ok);
-      const { id } = await call('POST', `${me.user_id}/media`, { image_url, caption: captionFor(w), alt_text: [w.title, w.medium].filter(Boolean).join('. ') });
+      const { id } = await call('POST', `${me.id}/media`, { image_url, caption: captionFor(w), alt_text: [w.title, w.medium].filter(Boolean).join('. ') });
       await until('Instagram', async () => {
         const { status_code } = await call('GET', id, { fields: 'status_code' });
         if (['ERROR', 'EXPIRED'].includes(status_code)) throw new Error('Instagram could not process the picture');
@@ -60,7 +62,7 @@ export async function postAll({ queue, ledger, save, token, site, api = 'https:/
       await save(w.file, { status: 'check Instagram: the last attempt was interrupted' });
       let media;
       try {
-        media = await call('POST', `${me.user_id}/media_publish`, { creation_id: id });
+        media = await call('POST', `${me.id}/media_publish`, { creation_id: id });
       } catch (e) {
         if (e.refused) await save(w.file, null); // definitely not posted, so it can be tried again
         throw e;
@@ -100,7 +102,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   } else if (!process.env.INSTAGRAM_TOKEN) {
     console.log(queue.length ? `::warning::${queue.length} work(s) are marked for Instagram, but no account is connected yet` : 'Instagram is not connected yet');
   } else {
-    const { posted, failed } = await postAll({ queue, ledger: await readLedger(), save: saveToGitHub, token: process.env.INSTAGRAM_TOKEN, site: process.env.SITE_URL });
+    const { instagram: username } = JSON.parse(await fs.readFile(path.join(root, 'site.json'), 'utf8'));
+    const { posted, failed } = await postAll({ queue, username, ledger: await readLedger(), save: saveToGitHub, token: process.env.INSTAGRAM_TOKEN, site: process.env.SITE_URL });
     console.log(`${posted} posted, ${failed} failed`);
     if (failed) process.exitCode = 1;
   }
