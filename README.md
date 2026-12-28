@@ -1,4 +1,4 @@
-# Sara's gallery
+# Sara Shera's gallery
 
 A minimalist gallery that browses like an Explorer window. Every change on `main` is published automatically.
 
