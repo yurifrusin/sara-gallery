@@ -45,7 +45,7 @@ test('posts a work and records the link', async () => {
 });
 test('never posts a recorded work again', async () => {
   const r = await run(['a.jpg'], { ledger: { 'a.jpg': { status: 'posted' } } });
-  assert.equal(r.calls.length, 0);
+  assert.deepEqual(r.calls.map(c => c.route), ['GET /me/assigned_instagram_accounts']); // only checks the connection
 });
 test('posts at most three in one run', async () => assert.equal((await run(['a', 'b', 'c', 'd'])).published, 3));
 test('a refused post can be tried again', async () => {

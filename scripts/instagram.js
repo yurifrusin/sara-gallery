@@ -41,11 +41,11 @@ export async function postAll({ queue, ledger, save, token, site, username, api 
 
   const due = queue.filter(w => !ledger[w.file]);
   let failed = 0;
-  if (!due.length) return { posted: 0, failed };
   // The token (Meta's "Unified login") can cover several accounts, so insist on the one in site.json.
   const { data: accounts = [] } = await call('GET', 'me/assigned_instagram_accounts', { fields: 'id,username' });
   const me = accounts.find(a => a.username?.toLowerCase() === username.toLowerCase());
   if (!me) throw new Error(`The saved token does not give access to @${username} (it covers: ${accounts.map(a => a.username).join(', ') || 'no accounts'})`);
+  log(`::notice::Connected to Instagram as @${me.username}`);
   let posted = 0;
   for (const w of due.slice(0, limit)) {
     try {
