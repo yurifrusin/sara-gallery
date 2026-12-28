@@ -159,7 +159,7 @@
     // The first time, show the controls for a moment so people learn where they are.
     let seen = true;
     try { seen = sessionStorage.getItem('seen'); sessionStorage.setItem('seen', '1'); } catch {}
-    if (!seen) { reveal(true, true); setTimeout(() => reveal(false, false), 1800); }
+    if (!seen) { reveal(true, true, matchMedia('(hover: hover)').matches ? 'both' : 0); setTimeout(() => reveal(false, false), 1800); }
   }
   function step(n) {
     const list = around();
@@ -194,7 +194,10 @@
   addEventListener('hashchange', route);
   addEventListener('resize', fit);
 
-  function reveal(top, corner) {
+  // side: -1 shows the left arrow, 1 the right one, 'both' both.
+  function reveal(top, corner, side = 0) {
+    $('left').classList.toggle('show', side === -1 || side === 'both');
+    $('right').classList.toggle('show', side === 1 || side === 'both');
     bar.classList.toggle('show', top);
     caption.classList.toggle('show', corner);
   }
@@ -204,8 +207,10 @@
     clearTimeout(idle);
     const top = e.clientY < 90 || bar.contains(e.target);
     const corner = caption.contains(e.target) || (e.clientX > innerWidth - Math.min(320, innerWidth / 3) && e.clientY > innerHeight - Math.min(200, innerHeight / 3));
-    reveal(top, corner);
-    if (!top && !corner) idle = setTimeout(() => viewer.classList.add('idle'), 1500);
+    const edge = Math.min(160, Math.max(80, innerWidth * 0.12));
+    const side = top || corner ? 0 : e.clientX < edge ? -1 : e.clientX > innerWidth - edge ? 1 : 0;
+    reveal(top, corner, side);
+    if (!top && !corner && !side) idle = setTimeout(() => viewer.classList.add('idle'), 1500);
   });
   viewer.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') reveal(false, false); });
 
@@ -235,7 +240,7 @@
   viewer.addEventListener('pointerdown', e => {
     endDrag(); // a second finger means pinching, not swiping
     const mouse = e.pointerType === 'mouse';
-    if (!e.isPrimary || e.button !== 0 || bar.contains(e.target) || (mouse && caption.contains(e.target))) return;
+    if (!e.isPrimary || e.button !== 0 || bar.contains(e.target) || e.target.closest('.arrow') || (mouse && caption.contains(e.target))) return;
     if ((window.visualViewport?.scale ?? 1) > 1.05) return; // zoomed in: moving looks around the work
     start = { x: e.clientX, y: e.clientY, t: e.timeStamp, mouse };
   });
@@ -284,6 +289,8 @@
   $('close').addEventListener('click', close);
   $('prev').addEventListener('click', () => slide(-1));
   $('next').addEventListener('click', () => slide(1));
+  $('left').addEventListener('click', () => slide(-1));
+  $('right').addEventListener('click', () => slide(1));
   $('info').addEventListener('click', info);
   $('full').addEventListener('click', fullscreen);
   document.addEventListener('keydown', e => {
