@@ -138,6 +138,38 @@
     const scale = Math.min(viewer.clientWidth / current.w, viewer.clientHeight / current.h, 1);
     art.style.width = `${current.w * scale}px`;
     art.style.height = `${current.h * scale}px`;
+    tone();
+  }
+  // Makes each word of the menu black or white, whichever reads better on the artwork beneath it.
+  const canvas = document.createElement('canvas'), ink = canvas.getContext('2d', { willReadFrequently: true });
+  const linear = Array.from({ length: 256 }, (_, i) => (i <= 10 ? i / 3294.6 : ((i / 255 + 0.055) / 1.055) ** 2.4));
+  function tone() {
+    if (!current || !art.naturalWidth) return; // runs again once the picture has loaded
+    const zoom = 0.5, w = parseFloat(art.style.width), h = parseFloat(art.style.height);
+    canvas.width = Math.ceil(viewer.clientWidth * zoom);
+    canvas.height = Math.ceil(bar.offsetHeight * zoom);
+    ink.fillStyle = '#fff';
+    ink.fillRect(0, 0, canvas.width, canvas.height);
+    ink.drawImage(art, (viewer.clientWidth - w) / 2 * zoom, (viewer.clientHeight - h) / 2 * zoom, w * zoom, h * zoom);
+    for (const word of bar.children) {
+      const box = word.getBoundingClientRect();
+      if (!box.width) continue;
+      let light = false, unclear = 1;
+      try {
+        // Only the middle of the box holds lettering.
+        const { data } = ink.getImageData(box.left * zoom, (box.top + box.height * 0.25) * zoom, Math.ceil(box.width * zoom), Math.ceil(box.height * 0.5 * zoom));
+        let onWhite = 0, onBlack = 0; // how many points each colour of lettering would be hard to read on
+        for (let i = 0; i < data.length; i += 4) {
+          const brightness = 0.2126 * linear[data[i]] + 0.7152 * linear[data[i + 1]] + 0.0722 * linear[data[i + 2]] + 0.05;
+          if (1.05 / brightness < 4.5) onWhite++;
+          if (brightness / 0.061 < 4.5) onBlack++;
+        }
+        light = onWhite < onBlack;
+        unclear = Math.min(onWhite, onBlack) / (data.length / 4);
+      } catch {} // the browser refused to read the picture: dark lettering with a halo
+      word.classList.toggle('light', light);
+      word.classList.toggle('halo', unclear > 0.05);
+    }
   }
   // From the gallery, stay within what was on screen there; the front page uses everything.
   const around = () => (mode === 'work' && shown.includes(current) ? shown : [...works].sort(inOrder));
@@ -149,7 +181,7 @@
     document.documentElement.style.overflow = 'hidden';
     art.removeAttribute('src'); // never leave the previous work on screen while the next one loads
     art.style.backgroundImage = `url("${w.preview}")`;
-    art.onload = () => { art.style.backgroundImage = ''; };
+    art.onload = () => { art.style.backgroundImage = ''; tone(); };
     art.src = w.full;
     art.alt = w.title;
     fit();
@@ -251,6 +283,7 @@
     clearTimeout(timer);
     $('play').hidden = works.length < 2;
     $('play').textContent = playing() ? 'Pause' : 'Play';
+    tone();
     if (playing() && works.length > 1) timer = setTimeout(advance, delay);
   }
   async function advance() {
@@ -320,11 +353,17 @@
     $('left').classList.toggle('show', side === -1 || side === 'both');
     $('right').classList.toggle('show', side === 1 || side === 'both');
     if (bottom && !strip.classList.contains('show')) centre();
+    if (top && !bar.classList.contains('show')) tone();
     bar.classList.toggle('show', top);
     strip.classList.toggle('show', bottom);
   }
+  let mouseAt = null;
   viewer.addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse' || dragging) return;
+    // Browsers also send this when the page changes under a mouse that is lying still.
+    const moved = mouseAt && (mouseAt.x !== e.clientX || mouseAt.y !== e.clientY);
+    mouseAt = { x: e.clientX, y: e.clientY };
+    if (!moved) return;
     viewer.classList.remove('idle');
     clearTimeout(idle);
     const top = e.clientY < 90 || bar.contains(e.target);

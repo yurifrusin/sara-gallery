@@ -59,11 +59,16 @@ td button { padding: 8px 0; border: 0; background: none; text-align: left; curso
 #viewer.dragging { cursor: grabbing; }
 #viewer > img { grid-area: 1 / 1; }
 #art { display: block; color: transparent; background-size: 100% 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#bar, #strip { position: absolute; background: rgb(255 255 255 / .94); opacity: 0; pointer-events: none; transition: opacity .2s; }
+#bar, #strip { position: absolute; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #bar.show, #strip.show, #bar:has(:focus-visible), #strip:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 #bar { inset: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; padding: 6px 28px; font-size: 14px; }
+/* The menu lies directly on the artwork; gallery.js makes each word light or dark to suit what is under it. */
+#bar > * { color: var(--ink); --halo: #fff; transition: color .3s; }
+#bar > .light { color: #fff; --halo: #000; }
+#bar > .halo { text-shadow: 0 0 3px var(--halo), 0 0 8px var(--halo), 0 0 14px var(--halo); }
+#bar :focus-visible { outline-color: currentColor; }
 #bar button, #bar a { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
-#bar a { line-height: 44px; color: inherit; text-decoration: none; }
+#bar a { line-height: 44px; text-decoration: none; }
 #home { margin-right: auto; font-size: 18px; }
 #bar button:hover, #bar a:hover { text-decoration: underline; text-underline-offset: 5px; }
 /* The whole strip at each side is clickable; only the round arrow is drawn. */
@@ -73,7 +78,7 @@ td button { padding: 8px 0; border: 0; background: none; text-align: left; curso
 #right { right: 0; justify-items: end; }
 .arrow svg { width: 44px; height: 44px; padding: 10px; border-radius: 50%; background: rgb(255 255 255 / .94); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 /* The filmstrip: pictures of equal height joined edge to edge, lying directly on the artwork. */
-#strip { --height: clamp(72px, 15vh, 140px); inset: auto 0 0; display: flex; background: none; overflow: auto hidden; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none; }
+#strip { --height: clamp(72px, 15vh, 140px); inset: auto 0 0; display: flex; overflow: auto hidden; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none; }
 #strip::-webkit-scrollbar { display: none; }
 #strip button { flex: none; height: var(--height); padding: 0; border: 0; background: none; cursor: pointer; }
 #strip button:first-child { margin-left: auto; }
