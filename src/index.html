@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{title}}</title>
+<meta name="claude:search" content="A minimalist art gallery that browses like a file explorer window. Visitors change thumbnail size, sort, group and filter works by tag, then open one so that only the artwork fills the screen.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="{{description}}">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="page">
+  <header>
+    <h1>{{title}}</h1>
+    <div class="controls">
+      <input id="search" type="search" placeholder="Search" aria-label="Search works">
+      <button id="tags-button" aria-expanded="false" aria-controls="tags">Tags</button>
+      <label>View <select id="view">
+        <option value="xl">Extra large</option>
+        <option value="large">Large</option>
+        <option value="medium">Medium</option>
+        <option value="small">Small</option>
+        <option value="list">List</option>
+        <option value="details">Details</option>
+      </select></label>
+      <label>Sort <select id="sort">
+        <option value="newest">Newest</option>
+        <option value="oldest">Oldest</option>
+        <option value="title">Title</option>
+        <option value="medium">Medium</option>
+        <option value="series">Series</option>
+        <option value="custom">Sara’s order</option>
+      </select></label>
+      <label>Group <select id="group">
+        <option value="none">None</option>
+        <option value="year">Year</option>
+        <option value="medium">Medium</option>
+        <option value="series">Series</option>
+        <option value="tags">Tag</option>
+      </select></label>
+    </div>
+  </header>
+  <div id="tags" role="group" aria-label="Filter by tag" hidden></div>
+  <main id="works"></main>
+  <noscript>This gallery needs JavaScript.</noscript>
+</div>
+
+<div id="viewer" role="dialog" aria-modal="true" aria-label="Artwork" tabindex="-1" hidden>
+  <img id="art" alt="">
+  <nav id="bar">
+    <button id="close">Back to gallery</button>
+    <span id="count"></span>
+    <button id="prev">Previous</button>
+    <button id="next">Next</button>
+    <button id="info">Details</button>
+    <button id="full">Full screen</button>
+  </nav>
+  <div id="caption"></div>
+</div>
+<div id="popup" role="status" hidden></div>
+
+<script id="data" type="application/json">{{data}}</script>
+<script src="gallery.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+# Sara's gallery
+
+A minimalist gallery that browses like an Explorer window. Every change on `main` is published automatically.
+
+## Adding artworks
+
+1. Open the [`artworks`](artworks) folder, choose **Add file > Upload files**, drag the images in and commit.
+   JPG or PNG, up to 25 MB each and 100 at a time.
+2. After a minute or two each new image is on the site and has its own line in [`artworks.csv`](artworks.csv).
+3. Fill in the details in `artworks.csv`: use the pencil icon on GitHub, or download it, edit it in Excel and upload it again
+   (keep the name and the CSV format).
+
+| Column | Example |
+| --- | --- |
+| file | `harbour.jpg` (filled in for you) |
+| title | `Harbour, early` |
+| year | `2024` |
+| medium | `Oil on canvas` |
+| dimensions | `60 × 80 cm` |
+| series | `Coast` |
+| tags | `blue; sea; large` |
+| notes | Any text |
+
+Two shortcuts: Title, Tags and Comments typed in Windows under **right click > Properties > Details** are picked up
+from JPGs when they are first uploaded, and images inside a subfolder get the folder's name as their series.
+"Sara's order" on the site is the order of the lines in `artworks.csv`.
+
+To remove a work, delete its image and its line.
+
+**This repository's visibility matters:** if it is public, anyone can download the files in `artworks` exactly as uploaded.
+The site itself shows copies of at most 2560 pixels with camera and location details removed.
+
+## Settings
+
+`site.json` holds the site's title and the view, sort and group a first-time visitor sees.
+
+## Running it on a computer
+
+With Node 22 or later: `npm install`, `npm run build`, then open `dist/index.html`.
