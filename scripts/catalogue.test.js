@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCsv, writeCsv, newRow, slugify } from './catalogue.js';
+import { readCsv, writeCsv, newRow, slugify, isThumbName, thumbKey } from './catalogue.js';
 
 test('round trip keeps quotes, commas, accents, line breaks and extra columns', () => {
   const row = { file: 'a.jpg', title: 'Été, "blue"', notes: 'one\ntwo', price: '5' };
@@ -22,4 +22,8 @@ test('slugs are plain ASCII', () => {
 });
 test('mixed line endings do not merge rows', () => {
   assert.equal(readCsv(Buffer.from('file,title\r\na.jpg,A\nb.jpg,B\r\n')).length, 2);
+});
+test('thumbnails match works by name, with or without an ending', () => {
+  for (const f of ['Red Room.png', 'red room_thmb.jpg', 'Red room-thumb.JPG']) assert.equal(thumbKey(f), thumbKey('Red room.jpg'));
+  assert.deepEqual(['a_thmb.jpg', 'a.jpg', 'thumb.jpg'].map(isThumbName), [true, false, false]);
 });

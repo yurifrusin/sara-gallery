@@ -4,15 +4,29 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import exifr from 'exifr';
-import { readCsv, writeCsv, newRow, fileKey, slugify, splitTags, titleFromFile } from './catalogue.js';
+import { readCsv, writeCsv, newRow, fileKey, slugify, splitTags, titleFromFile, isThumbName, thumbKey } from './catalogue.js';
 import { isMarked, readLedger, QUEUE } from './instagram.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const at = (...p) => path.join(root, ...p);
 const IMAGE = /\.(jpe?g|png|webp|tiff?|gif|avif)$/i;
-const SIZES = { small: 320, medium: 960, full: 2560 };
+const inside = size => ({ width: size, height: size, fit: 'inside' });
+const SIZES = { small: inside(320), medium: inside(960), strip: { height: 280 }, full: inside(2560) };
 // "::warning::" lines show up as warnings on the GitHub Actions page.
 const warn = m => console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'Warning: '}${m}`);
+
+// Makes a web-sized copy, unless an earlier run already made the same one.
+async function webCopy(input, slug, size) {
+  const hash = createHash('sha1').update(input).digest('hex').slice(0, 8);
+  const src = `img/${slug}-${hash}-${size}.webp`;
+  if (!await fs.access(at('dist', src)).then(() => true, () => false)) {
+    await sharp(input).rotate().resize({ ...SIZES[size], withoutEnlargement: true })
+      .webp({ quality: size === 'full' ? 90 : 82 }).toFile(at('dist', src));
+  }
+  keep.add(path.basename(src));
+  const { width: w, height: h } = await sharp(at('dist', src)).metadata();
+  return { src, w, h };
+}
 
 // Instagram accepts JPEGs between 4:5 and 1.91:1. Other shapes get white margins, never a crop.
 async function instagramPicture(input, ratio, out) {
@@ -21,17 +35,24 @@ async function instagramPicture(input, ratio, out) {
     .flatten({ background: '#fff' }).jpeg({ quality: 92 }).toFile(out);
 }
 
-const files = (await fs.readdir(at('artworks'), { recursive: true, withFileTypes: true }))
+const list = async folder => (await fs.readdir(at(folder), { recursive: true, withFileTypes: true }).catch(e => { if (e.code === 'ENOENT') return []; throw e; }))
   .filter(e => e.isFile() && !e.name.startsWith('.'))
-  .map(e => path.relative(at('artworks'), path.join(e.parentPath, e.name)).replaceAll('\\', '/'))
+  .map(e => path.relative(at(folder), path.join(e.parentPath, e.name)).replaceAll('\\', '/'))
+  .filter(f => IMAGE.test(f) || warn(`${folder}/${f} was skipped: please save it as JPG or PNG`))
   .sort();
-for (const f of files) if (!IMAGE.test(f)) warn(`${f} was skipped: please save it as JPG or PNG`);
+const inArtworks = await list('artworks');
+const files = inArtworks.filter(f => !isThumbName(f));
+const thumbs = new Map([
+  ...inArtworks.filter(isThumbName).map(f => [thumbKey(f), `artworks/${f}`]),
+  ...(await list('thumbnails')).map(f => [thumbKey(f), `thumbnails/${f}`]),
+]);
+for (const [key, f] of thumbs) if (!files.some(w => thumbKey(w) === key)) warn(`${f} does not match the name of any artwork`);
 
 // 1. Give every new image a row in the spreadsheet.
 const rows = await fs.readFile(at('artworks.csv')).then(readCsv, e => { if (e.code === 'ENOENT') return []; throw e; });
 const byFile = new Map(rows.map(r => [fileKey(r.file), r]));
 let added = 0;
-for (const file of files.filter(f => IMAGE.test(f))) {
+for (const file of files) {
   if (byFile.has(fileKey(file))) continue;
   const meta = await exifr.parse(at('artworks', file), { xmp: true, iptc: true }).catch(() => ({}));
   const row = newRow(file, meta ?? {});
@@ -46,34 +67,30 @@ await fs.mkdir(at('dist/img'), { recursive: true });
 const onDisk = new Map(files.map(f => [fileKey(f), f]));
 await fs.rm(at('dist/instagram'), { recursive: true, force: true });
 const ledger = await readLedger(), queue = [];
-const works = [], slugs = new Set(), keep = new Set(), done = new Set();
+const works = [], slugs = new Set(['gallery']), keep = new Set(), done = new Set();
 for (const [order, r] of rows.entries()) {
   const file = onDisk.get(fileKey(r.file));
-  if (!file || !IMAGE.test(file)) { warn(`artworks.csv lists "${r.file}" but there is no such image in artworks/`); continue; }
+  if (!file) { warn(`artworks.csv lists "${r.file}" but there is no such image in artworks/`); continue; }
   if (done.has(file)) { warn(`artworks.csv lists "${r.file}" twice; the first row is used`); continue; }
   done.add(file);
   try {
     const input = await fs.readFile(at('artworks', file));
-    const hash = createHash('sha1').update(input).digest('hex').slice(0, 8);
     let slug = slugify(file);
     for (let n = 2, base = slug; slugs.has(slug); n++) slug = `${base}-${n}`;
-    const img = {};
-    let full;
-    for (const [name, size] of Object.entries(SIZES)) {
-      const out = `img/${slug}-${hash}-${size}.webp`;
-      const exists = await fs.access(at('dist', out)).then(() => true, () => false);
-      if (!exists) {
-        await sharp(input).rotate().resize(size, size, { fit: 'inside', withoutEnlargement: true })
-          .webp({ quality: name === 'full' ? 90 : 82 }).toFile(at('dist', out));
-      }
-      const m = await sharp(at('dist', out)).metadata();
-      img[name] = { src: out, w: m.width };
-      full = m;
-      keep.add(path.basename(out));
+    const full = await webCopy(input, slug, 'full');
+    const preview = await webCopy(input, slug, 'small'); // shown while the full picture loads
+    let thumbInput = input;
+    const own = thumbs.get(thumbKey(file));
+    if (own) {
+      const data = await fs.readFile(at(own));
+      if (await sharp(data).metadata().catch(() => null)) thumbInput = data;
+      else warn(`${own} could not be read as an image, so the whole work is used as its thumbnail`);
     }
+    const thumb = {};
+    for (const size of ['small', 'medium', 'strip']) thumb[size] = await webCopy(thumbInput, slug, size);
     slugs.add(slug);
     const work = {
-      slug, order, img, w: full.width, h: full.height,
+      slug, order, full: full.src, preview: preview.src, w: full.w, h: full.h, thumb,
       title: r.title || titleFromFile(file), year: r.year || '', medium: r.medium || '',
       dimensions: r.dimensions || '', series: r.series || '', tags: splitTags(r.tags), notes: r.notes || '',
     };
@@ -81,7 +98,7 @@ for (const [order, r] of rows.entries()) {
     if (isMarked(r.instagram) && !ledger[file]) {
       const image = `instagram/${slug}-${hash}.jpg`;
       await fs.mkdir(at('dist/instagram'), { recursive: true });
-      await instagramPicture(input, full.width / full.height, at('dist', image));
+      await instagramPicture(input, full.w / full.h, at('dist', image));
       queue.push({ file, image, title: work.title, year: work.year, medium: work.medium, dimensions: work.dimensions, notes: work.notes, tags: work.tags });
     }
   } catch (e) {

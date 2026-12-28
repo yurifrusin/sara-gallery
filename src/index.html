@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>{{title}}</title>
-<meta name="claude:search" content="A minimalist art gallery that browses like a file explorer window. Visitors change thumbnail size, sort, group and filter works by tag, then open one so that only the artwork fills the screen.">
+<meta name="claude:search" content="An artist's site that opens on one full-screen artwork at a time, with a filmstrip of thumbnails. A gallery page browses like a file explorer window: visitors change thumbnail size, sort, group and filter works by tag, then open one so that only the artwork fills the screen.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="{{description}}">
 <link rel="icon" href="data:,">
@@ -12,7 +12,7 @@
 <body>
 <div id="page">
   <header>
-    <h1>{{title}}</h1>
+    <h1><a href="#">{{title}}</a></h1>
     <div class="controls">
       <input id="search" type="search" placeholder="Search" aria-label="Search works">
       <button id="tags-button" aria-expanded="false" aria-controls="tags">Tags</button>
@@ -49,17 +49,16 @@
 
 <div id="viewer" role="dialog" aria-modal="true" aria-label="Artwork" tabindex="-1" hidden>
   <img id="art" alt="" draggable="false">
-  <button id="left" class="arrow" aria-label="Previous work" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <button id="right" class="arrow" aria-label="Next work" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-  <nav id="bar">
-    <button id="close">Back to gallery</button>
-    <span id="count"></span>
-    <button id="prev">Previous</button>
-    <button id="next">Next</button>
+  <button id="left" class="arrow" aria-label="Previous work"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="right" class="arrow" aria-label="Next work"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <nav id="bar" aria-label="Site">
+    <a id="home" href="#">{{title}}</a>
+    <a id="close" href="#gallery">All works</a>
     <button id="info">Details</button>
+    <button id="play"></button>
     <button id="full">Full screen</button>
   </nav>
-  <div id="caption"></div>
+  <div id="strip" role="group" aria-label="Choose a work"></div>
 </div>
 <div id="popup" role="status" hidden></div>
 

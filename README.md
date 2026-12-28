@@ -1,6 +1,7 @@
 # Sara Shera's gallery
 
-A minimalist gallery that browses like an Explorer window. Every change on `main` is published automatically.
+The front page shows one artwork at a time, changing at random; hover at the bottom for the filmstrip and at the top for the menu.
+**All works** is a gallery that browses like an Explorer window. Every change on `main` is published automatically.
 
 ## Adding artworks
 
@@ -31,6 +32,12 @@ To remove a work, delete its image and its line.
 **This repository's visibility matters:** if it is public, anyone can download the files in `artworks` exactly as uploaded.
 The site itself shows copies of at most 2560 pixels with camera and location details removed.
 
+## Thumbnails
+
+Put Sara's own thumbnail in the [`thumbnails`](thumbnails) folder with the **same name as the work**: `thumbnails/harbour.jpg` goes
+with `artworks/harbour.jpg`. An ending such as `harbour_thmb.jpg` works too. Any shape is fine: the site evens out the heights
+(about 300 pixels high or more looks sharpest; 600 or more also looks good in the largest gallery view). Without one, the whole work is used.
+
 ## Instagram
 
 Fill in a work's details first, then put `yes` in its `instagram` column. It is posted once, with its details as the caption
@@ -42,7 +49,7 @@ This stays off until the account's access key is saved as a repository secret ca
 
 ## Settings
 
-`site.json` holds the site's title, the Instagram name linked in the header, and the view, sort and group a first-time visitor sees.
+`site.json` holds the site's title, the Instagram name linked in the header, the number of seconds each work stays on the front page, and the view, sort and group a first-time visitor sees.
 
 ## Running it on a computer
 

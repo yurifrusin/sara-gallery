@@ -39,6 +39,11 @@ export function titleFromFile(file) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+// Sara's own thumbnails share the work's name, optionally ending in _thmb.
+const THUMB = /[ _-]+(thmb|thumb|thumbnail)$/i;
+export const isThumbName = f => THUMB.test(f.replace(/\.[^.]+$/, ''));
+export const thumbKey = f => fileKey(f).replace(/\.[^.]+$/, '').replace(THUMB, '');
+
 export const splitTags = s => [...new Set((s ?? '').split(/[;,]/).map(t => t.trim().toLowerCase()).filter(Boolean))];
 
 export function slugify(file) {
