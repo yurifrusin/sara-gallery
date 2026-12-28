@@ -1,0 +1,3 @@
+# Keep the spreadsheet byte for byte as saved, on Windows too.
+*.csv -text
+*.txt -text

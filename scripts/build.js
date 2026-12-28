@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import exifr from 'exifr';
 import { readCsv, writeCsv, newRow, fileKey, slugify, splitTags, titleFromFile, isThumbName, thumbKey } from './catalogue.js';
+import { captionKey, readCaption, blankCaption } from './captions.js';
 import { isMarked, readLedger, QUEUE } from './instagram.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -16,8 +17,9 @@ const SIZES = { small: inside(320), medium: inside(960), strip: { height: 280 },
 const warn = m => console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'Warning: '}${m}`);
 
 // Makes a web-sized copy, unless an earlier run already made the same one.
+const fingerprint = input => createHash('sha1').update(input).digest('hex').slice(0, 8);
 async function webCopy(input, slug, size) {
-  const hash = createHash('sha1').update(input).digest('hex').slice(0, 8);
+  const hash = fingerprint(input);
   const src = `img/${slug}-${hash}-${size}.webp`;
   if (!await fs.access(at('dist', src)).then(() => true, () => false)) {
     await sharp(input).rotate().resize({ ...SIZES[size], withoutEnlargement: true })
@@ -35,10 +37,10 @@ async function instagramPicture(input, ratio, out) {
     .flatten({ background: '#fff' }).jpeg({ quality: 92 }).toFile(out);
 }
 
-const list = async folder => (await fs.readdir(at(folder), { recursive: true, withFileTypes: true }).catch(e => { if (e.code === 'ENOENT') return []; throw e; }))
+const list = async (folder, wanted = IMAGE, advice = 'as JPG or PNG') => (await fs.readdir(at(folder), { recursive: true, withFileTypes: true }).catch(e => { if (e.code === 'ENOENT') return []; throw e; }))
   .filter(e => e.isFile() && !e.name.startsWith('.'))
   .map(e => path.relative(at(folder), path.join(e.parentPath, e.name)).replaceAll('\\', '/'))
-  .filter(f => IMAGE.test(f) || warn(`${folder}/${f} was skipped: please save it as JPG or PNG`))
+  .filter(f => wanted.test(f) || warn(`${folder}/${f} was skipped: please save it ${advice}`))
   .sort();
 const inArtworks = await list('artworks');
 const files = inArtworks.filter(f => !isThumbName(f));
@@ -48,7 +50,10 @@ const thumbs = new Map([
 ]);
 for (const [key, f] of thumbs) if (!files.some(w => thumbKey(w) === key)) warn(`${f} does not match the name of any artwork`);
 
-// 1. Give every new image a row in the spreadsheet.
+const captions = new Map((await list('captions', /\.txt$/i, 'as plain text (.txt)')).map(f => [captionKey(f), f]));
+for (const [key, f] of captions) if (!files.some(w => captionKey(w) === key)) warn(`captions/${f} does not match the name of any artwork`);
+
+// 1. Give every new image a row in the spreadsheet, and a caption file to fill in.
 const rows = await fs.readFile(at('artworks.csv')).then(readCsv, e => { if (e.code === 'ENOENT') return []; throw e; });
 const byFile = new Map(rows.map(r => [fileKey(r.file), r]));
 let added = 0;
@@ -59,8 +64,24 @@ for (const file of files) {
   rows.push(row);
   byFile.set(fileKey(file), row);
   added++;
+  if (!captions.has(captionKey(file))) {
+    const out = at('captions', file.replace(/\.[^.]+$/, '.txt'));
+    await fs.mkdir(path.dirname(out), { recursive: true });
+    await fs.writeFile(out, blankCaption(row));
+  }
 }
-if (added) await fs.writeFile(at('artworks.csv'), writeCsv(rows));
+// What is written in a caption file goes into the spreadsheet; lines left empty change nothing.
+let filled = 0;
+for (const r of rows) {
+  const f = captions.get(captionKey(r.file));
+  if (!f) continue;
+  const { loose, ...found } = readCaption(await fs.readFile(at('captions', f)));
+  if (loose) warn(`captions/${f} has notes without a label such as "Title:"; they are not shown until tidied up`);
+  if (Object.keys(found).every(k => (r[k] ?? '').replace(/\r\n?/g, '\n') === found[k])) continue;
+  Object.assign(r, found);
+  filled++;
+}
+if (added || filled) await fs.writeFile(at('artworks.csv'), writeCsv(rows));
 
 // 2. Make web-sized copies. Camera details and GPS location are left out of them.
 await fs.mkdir(at('dist/img'), { recursive: true });
@@ -96,7 +117,7 @@ for (const [order, r] of rows.entries()) {
     };
     works.push(work);
     if (isMarked(r.instagram) && !ledger[file]) {
-      const image = `instagram/${slug}-${hash}.jpg`;
+      const image = `instagram/${slug}-${fingerprint(input)}.jpg`;
       await fs.mkdir(at('dist/instagram'), { recursive: true });
       await instagramPicture(input, full.w / full.h, at('dist', image));
       queue.push({ file, image, title: work.title, year: work.year, medium: work.medium, dimensions: work.dimensions, notes: work.notes, tags: work.tags });
@@ -121,4 +142,4 @@ const html = (await fs.readFile(at('src/index.html'), 'utf8'))
   .replace('{{data}}', () => data);
 await fs.writeFile(at('dist/index.html'), html);
 for (const f of ['style.css', 'gallery.js']) await fs.copyFile(at('src', f), at('dist', f));
-console.log(`${works.length} works published, ${added} new row(s) added to artworks.csv`);
+console.log(`${works.length} works published, ${added} new row(s) added to artworks.csv, ${filled} updated from captions`);

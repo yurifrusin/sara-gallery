@@ -8,7 +8,8 @@ The front page shows one artwork at a time, changing at random; hover at the bot
 1. Open the [`artworks`](artworks) folder, choose **Add file > Upload files**, drag the images in and commit.
    JPG or PNG, up to 25 MB each and 100 at a time.
 2. After a minute or two each new image is on the site and has its own line in [`artworks.csv`](artworks.csv).
-3. Fill in the details in `artworks.csv`: use the pencil icon on GitHub, or download it, edit it in Excel and upload it again
+   and a matching text file in [`captions`](captions).
+3. Fill in that text file (see below), or fill in the details in `artworks.csv`: use the pencil icon on GitHub, or download it, edit it in Excel and upload it again
    (keep the name and the CSV format).
 
 | Column | Example |
@@ -31,6 +32,29 @@ To remove a work, delete its image and its line.
 
 **This repository's visibility matters:** if it is public, anyone can download the files in `artworks` exactly as uploaded.
 The site itself shows copies of at most 2560 pixels with camera and location details removed.
+
+## Captions
+
+`captions/harbour.txt` describes `artworks/harbour.jpg`. It is a plain text (Notepad) file:
+
+```
+Title: Harbour, early
+Year: 2024
+Medium: Oil on canvas
+Size: 60 × 80 cm
+Series: Coast
+Tags: blue, sea, large
+Instagram: yes
+Notes: Any text, over as many lines as needed.
+```
+
+Its details are copied into `artworks.csv`, and win over what is there; lines left empty change nothing.
+Loose notes without labels are not shown on the site; a daily Claude task sorts them into the right lines.
+
+## A folder on Sara's computer
+
+`tools/setup-sync.ps1` makes Windows send changes in `artworks`, `thumbnails`, `captions` and `artworks.csv` every five minutes, and
+fetch the new caption files. `sync-log.txt` in the folder says what happened. Deleting a file there removes it from the website too.
 
 ## Thumbnails
 

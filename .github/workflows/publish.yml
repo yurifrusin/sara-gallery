@@ -6,7 +6,7 @@ on:
   schedule:
     - cron: '23 17 * * *' # posts any works still waiting for Instagram
 permissions:
-  contents: write # updates artworks.csv and instagram-posted.json
+  contents: write # updates artworks.csv, captions and instagram-posted.json
   pages: write
   id-token: write
 concurrency:
@@ -34,14 +34,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - name: Save new rows in artworks.csv
+      - name: Save new rows and caption files
         run: |
-          git add artworks.csv
+          git add artworks.csv captions
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Add new artworks to the spreadsheet"
-          git pull --rebase origin main
+          git commit -m "Update the spreadsheet and caption files"
+          git pull --rebase -X ours origin main # newer edits win; the next run catches up
           git push
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
