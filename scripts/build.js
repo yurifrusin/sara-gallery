@@ -143,6 +143,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const data = JSON.stringify({ site, works }).replaceAll('<', '\\u003c');
 const html = (await fs.readFile(at('src/index.html'), 'utf8'))
   .replaceAll('{{title}}', () => esc(site.title))
+  .replace('{{background}}', () => (site.background === 'white' ? 'white' : 'black'))
   .replaceAll('{{description}}', () => esc(site.description))
   .replace('{{instagram}}', () => (site.instagram ? `<a href="https://www.instagram.com/${encodeURIComponent(site.instagram)}/">Instagram</a>` : ''))
   .replace('{{data}}', () => data);

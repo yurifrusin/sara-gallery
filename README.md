@@ -74,7 +74,7 @@ This stays off until the account's access key is saved as a repository secret ca
 
 ## Settings
 
-`site.json` holds the site's title, the Instagram name linked in the header, the number of seconds each work stays on the front page, and the view, sort and group a first-time visitor sees.
+`site.json` holds the site's title, the Instagram name linked in the header, the background (`black` or `white`), the number of seconds each work stays on the front page, and the view, sort and group a first-time visitor sees.
 
 ## Running it on a computer
 

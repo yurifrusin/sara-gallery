@@ -148,7 +148,7 @@
     const zoom = 0.5, w = parseFloat(art.style.width), h = parseFloat(art.style.height);
     canvas.width = Math.ceil(viewer.clientWidth * zoom);
     canvas.height = Math.ceil(viewer.clientHeight * zoom);
-    ink.fillStyle = '#fff';
+    ink.fillStyle = getComputedStyle(viewer).backgroundColor;
     ink.fillRect(0, 0, canvas.width, canvas.height);
     ink.drawImage(art, (viewer.clientWidth - w) / 2 * zoom, (viewer.clientHeight - h) / 2 * zoom, w * zoom, h * zoom);
     for (const word of [...bar.children, $('left'), $('right')]) {
