@@ -55,6 +55,7 @@ Loose notes without labels are not shown on the site; a daily Claude task sorts 
 
 `tools/setup-sync.ps1` makes Windows send changes in `artworks`, `thumbnails`, `captions` and `artworks.csv` every five minutes, and
 fetch the new caption files. `sync-log.txt` in the folder says what happened. Deleting a file there removes it from the website too.
+The location is removed from JPG photos before they are sent. Photos uploaded on GitHub's own page keep it.
 
 ## Thumbnails
 

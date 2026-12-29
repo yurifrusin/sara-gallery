@@ -21,6 +21,23 @@ foreach ($f in $files) {
 # A run that was cut off, for example by switching the computer off, is cleared first.
 if ((Test-Path '.git/rebase-merge') -or (Test-Path '.git/rebase-apply')) { git rebase --abort 2>&1 | Out-Null }
 
+# Everything sent is public, so remove the place where each new photo was taken.
+. (Join-Path $PSScriptRoot 'strip-location.ps1')
+$checkedList = Join-Path $repo '.git/location-checked.txt'
+$known = @{}
+if (Test-Path $checkedList) { foreach ($line in [IO.File]::ReadAllLines($checkedList)) { $known[$line] = $true } }
+$checked = foreach ($f in $files | Where-Object { $_.Extension -match '^\.jpe?g$' }) {
+    $key = "$($f.FullName)|$($f.Length)|$($f.LastWriteTimeUtc.Ticks)"
+    if (-not $known[$key]) {
+        try { if (Remove-PhotoLocation $f.FullName) { Say "Removed the location from $($f.Name)" } }
+        catch { Say "Waiting: could not check $($f.Name) for a location. $_"; exit 1 }
+        $f.Refresh()
+        $key = "$($f.FullName)|$($f.Length)|$($f.LastWriteTimeUtc.Ticks)"
+    }
+    $key
+}
+[IO.File]::WriteAllLines($checkedList, [string[]]@($checked))
+
 git add -A -- artworks thumbnails captions artworks.csv 2>&1 | Out-Null
 # GitHub refuses very large files, and one of them would hold up everything else.
 foreach ($f in $files | Where-Object { $_.Length -gt 50MB }) {

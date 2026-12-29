@@ -42,6 +42,12 @@ const list = async (folder, wanted = IMAGE, advice = 'as JPG or PNG') => (await 
   .map(e => path.relative(at(folder), path.join(e.parentPath, e.name)).replaceAll('\\', '/'))
   .filter(f => wanted.test(f) || warn(`${folder}/${f} was skipped: please save it ${advice}`))
   .sort();
+for (const folder of ['artworks', 'thumbnails']) {
+  for (const f of await list(folder)) {
+    const place = await exifr.gps(at(folder, f)).catch(() => null);
+    if (Number.isFinite(place?.latitude)) warn(`${folder}/${f} contains the location where it was taken, which is public in this repository`);
+  }
+}
 const inArtworks = await list('artworks');
 const files = inArtworks.filter(f => !isThumbName(f));
 const thumbs = new Map([
